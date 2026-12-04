@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { McpServer } from '@modelcontextprotocol/server';
+import { McpServer } from '@modelcontextprotocol/server'
+import { describe, expect, it } from 'vitest'
 
-import { createMcpServer } from '../src/server.js';
+import { createMcpServer } from '../src/server.js'
 
 describe('createMcpServer', () => {
-  it('returns an McpServer instance with a ping tool registered', () => {
-    const server = createMcpServer();
-    expect(server).toBeInstanceOf(McpServer);
-  });
-});
+  it('returns an McpServer instance with a ping tool registered', async () => {
+    const server = await createMcpServer()
+    expect(server).toBeInstanceOf(McpServer)
+  })
+})

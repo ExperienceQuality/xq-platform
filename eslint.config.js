@@ -1,5 +1,5 @@
-import eslint from '@eslint/js';
-import tseslint from 'typescript-eslint';
+import eslint from '@eslint/js'
+import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
   {
@@ -47,4 +47,4 @@ export default tseslint.config(
       'no-unused-vars': 'off',
     },
   },
-);
+)

@@ -6,7 +6,7 @@ const PROVIDERS_URL = new URL('./tools/', import.meta.url)
 async function _discoverProviders(): Promise<string[]> {
   const files = await readdir(PROVIDERS_URL)
   return files
-    .filter((f) => f.endsWith('.ts') || f.endsWith('.js'))
+    .filter((f) => !f.endsWith('.d.ts') && (f.endsWith('.ts') || f.endsWith('.js')))
     .map((f) => new URL(f, PROVIDERS_URL).href)
 }
 
