@@ -1,20 +1,20 @@
-import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { spawn, spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { publishablePackageNames as packageNames } from './publishable-packages.mjs';
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { spawn, spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { publishablePackageNames as packageNames } from './publishable-packages.mjs'
 import {
   assertInfraArchiveContents,
   inspectInfraArchive,
   verifyInfraConsumer,
-} from './verify-infra-package.mjs';
+} from './verify-infra-package.mjs'
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const artifacts = resolve(root, 'artifacts');
-const documentedBrowserSubpaths = ['./config', './package.json'];
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const artifacts = resolve(root, 'artifacts')
+const documentedBrowserSubpaths = ['./config', './package.json']
 const documentedTestSubpaths = [
   './vitest/config',
   './cucumber',
@@ -22,50 +22,50 @@ const documentedTestSubpaths = [
   './cucumber/plugin',
   './cucumber/json',
   './package.json',
-];
-const consumer = await mkdtemp(join(tmpdir(), 'xq-test-consumer-'));
-const pnpmStore = resolve(consumer, '.pnpm-store');
+]
+const consumer = await mkdtemp(join(tmpdir(), 'xq-test-consumer-'))
+const pnpmStore = resolve(consumer, '.pnpm-store')
 
 try {
-  run('pnpm', ['run', 'build'], root);
-  await mkdir(artifacts, { recursive: true });
-  const artifactRun = await mkdtemp(join(artifacts, 'packages-'));
+  run('pnpm', ['run', 'build'], root)
+  await mkdir(artifacts, { recursive: true })
+  const artifactRun = await mkdtemp(join(artifacts, 'packages-'))
 
   for (const packageName of packageNames) {
-    run('pnpm', ['--filter', packageName, 'pack', '--pack-destination', artifactRun], root);
+    run('pnpm', ['--filter', packageName, 'pack', '--pack-destination', artifactRun], root)
   }
 
   const archives = (await readdir(artifactRun))
     .filter((name) => name.endsWith('.tgz'))
     .sort()
-    .map((name) => resolve(artifactRun, name));
+    .map((name) => resolve(artifactRun, name))
   if (archives.length !== packageNames.length) {
-    throw new Error(`expected ${packageNames.length} package archives, found ${archives.length}`);
+    throw new Error(`expected ${packageNames.length} package archives, found ${archives.length}`)
   }
   const archiveByPackageName = Object.fromEntries(
     archives.map((archive) => [
       JSON.parse(readArchiveFile(archive, 'package/package.json')).name,
       archive,
     ]),
-  );
+  )
 
   // Given a package archive produced by pnpm pack,
   // When its manifest and file list are inspected,
   // Then every declared public target must resolve and private source must be absent.
   for (const archive of archives) {
-    await assertPackedPackageContract(archive);
+    await assertPackedPackageContract(archive)
   }
 
-  const infraArchive = archiveByPackageName['@experiencequality/test-infra'];
-  if (!infraArchive) throw new Error('missing @experiencequality/test-infra archive');
+  const infraArchive = archiveByPackageName['@experiencequality/test-infra']
+  if (!infraArchive) throw new Error('missing @experiencequality/test-infra archive')
   const infraSourceManifest = JSON.parse(
     await readFile(resolve(root, 'packages/test-infra/package.json'), 'utf8'),
-  );
+  )
   assertInfraArchiveContents({
     ...inspectInfraArchive(infraArchive),
     expectedVersion: infraSourceManifest.version,
-  });
-  await verifyInfraConsumer(infraArchive);
+  })
+  await verifyInfraConsumer(infraArchive)
 
   await writeFile(
     join(consumer, 'package.json'),
@@ -92,7 +92,7 @@ try {
       null,
       2,
     )}\n`,
-  );
+  )
   await writeFile(
     join(consumer, 'pnpm-workspace.yaml'),
     `overrides:\n${packageNames
@@ -101,7 +101,7 @@ try {
           `  ${JSON.stringify(packageName)}: file:${archiveByPackageName[packageName]}`,
       )
       .join('\n')}\n`,
-  );
+  )
   await writeFile(
     join(consumer, 'tsconfig.json'),
     `${JSON.stringify(
@@ -119,8 +119,8 @@ try {
       null,
       2,
     )}\n`,
-  );
-  await mkdir(join(consumer, 'test'), { recursive: true });
+  )
+  await mkdir(join(consumer, 'test'), { recursive: true })
   await writeFile(
     join(consumer, 'vitest.config.ts'),
     `import { defineConfig } from '@experiencequality/test/vitest/config';
@@ -130,7 +130,7 @@ export default defineConfig({
   test: { include: ['test/**/*.test.ts'] }
 });
 `,
-  );
+  )
   await writeFile(
     join(consumer, 'test', 'package-imports.test.ts'),
     `import * as root from '@experiencequality/test';
@@ -162,8 +162,8 @@ test('loads every public package entrypoint from packed archives', ({ kit }) => 
   expect(defineConfig()).toBeDefined();
 });
 `,
-  );
-  await mkdir(join(consumer, 'features/steps'), { recursive: true });
+  )
+  await mkdir(join(consumer, 'features/steps'), { recursive: true })
   await writeFile(
     join(consumer, 'cucumber.mjs'),
     `import { CUCUMBER_REPORT_PATH } from '@experiencequality/test/cucumber';
@@ -174,7 +174,7 @@ export default defineCucumberConfig({
   reportPath: process.env.XQ_CUCUMBER_REPORT_PATH ?? CUCUMBER_REPORT_PATH
 });
 `,
-  );
+  )
   await writeFile(
     join(consumer, 'features/order.feature'),
     `Feature: Packed Cucumber consumer
@@ -205,7 +205,7 @@ export default defineCucumberConfig({
       | sku     | quantity |
       | "SKU-1" | 2        |
 `,
-  );
+  )
   await writeFile(
     join(consumer, 'features/steps/order.steps.ts'),
     `import assert from 'node:assert/strict';
@@ -247,19 +247,18 @@ Then('response JSON at {string} contains:', async function (this: ResponseWorld,
   await assertJsonTable(this.orderResponse, table, { mode: 'contains', path });
 });
 `,
-  );
+  )
 
-  run('pnpm', ['install', '--ignore-scripts', '--store-dir', pnpmStore], consumer);
+  run('pnpm', ['install', '--ignore-scripts', '--store-dir', pnpmStore], consumer)
   // Given a fresh consumer installed only from packed archives,
   // When each public package root is imported,
   // Then package resolution must work without workspace links.
   for (const packageName of packageNames) {
     // CLI-only packages have no root module export; resolve their manifest instead.
     const specifier =
-      packageName === '@experiencequality/test-infra' ||
-      packageName === '@experiencequality/xq-mcp'
+      packageName === '@experiencequality/test-infra' || packageName === '@experiencequality/xq-mcp'
         ? `${packageName}/package.json`
-        : packageName;
+        : packageName
     run(
       process.execPath,
       [
@@ -268,9 +267,9 @@ Then('response JSON at {string} contains:', async function (this: ResponseWorld,
         `if (!import.meta.resolve(${JSON.stringify(specifier)})) throw new Error('package did not resolve')`,
       ],
       consumer,
-    );
+    )
   }
-  run(resolve(consumer, 'node_modules/.bin/tsc'), ['-p', 'tsconfig.json'], consumer);
+  run(resolve(consumer, 'node_modules/.bin/tsc'), ['-p', 'tsconfig.json'], consumer)
   run(
     resolve(consumer, 'node_modules/.bin/vitest'),
     ['run', '--config', 'vitest.config.ts'],
@@ -278,25 +277,25 @@ Then('response JSON at {string} contains:', async function (this: ResponseWorld,
     {
       PACKAGE_SMOKE_DATABASE_URL: 'postgres://test:test@127.0.0.1:1/test',
     },
-  );
-  const cucumberEvents = join(consumer, 'cucumber-events.ndjson');
+  )
+  const cucumberEvents = join(consumer, 'cucumber-events.ndjson')
   run(resolve(consumer, 'node_modules/.bin/cucumber-js'), ['--tags', '@smoke'], consumer, {
     XQ_TEST_BASE_URL: 'http://127.0.0.1:4000',
     XQ_CUCUMBER_EVENTS_FILE: cucumberEvents,
-  });
+  })
   const events = (await readFile(cucumberEvents, 'utf8'))
     .trim()
     .split('\n')
-    .map((line) => JSON.parse(line));
+    .map((line) => JSON.parse(line))
   assert.deepEqual(
     events.map((event) => event.event),
     ['scenario.started', 'scenario.finished'],
-  );
-  assert.equal(events[0].name, 'compose nested JSON');
-  assert.equal(events[1].status, 'PASSED');
-  await assertHtmlReport(join(consumer, 'artifacts/index.html'), 'default packed Cucumber report');
+  )
+  assert.equal(events[0].name, 'compose nested JSON')
+  assert.equal(events[1].status, 'PASSED')
+  await assertHtmlReport(join(consumer, 'artifacts/index.html'), 'default packed Cucumber report')
 
-  const customReport = join(consumer, 'reports', 'custom-cucumber.html');
+  const customReport = join(consumer, 'reports', 'custom-cucumber.html')
   await runAsync(
     resolve(consumer, 'node_modules/.bin/cucumber-js'),
     ['--tags', '@smoke'],
@@ -305,52 +304,52 @@ Then('response JSON at {string} contains:', async function (this: ResponseWorld,
       XQ_TEST_BASE_URL: 'http://127.0.0.1:4000',
       XQ_CUCUMBER_REPORT_PATH: 'reports/custom-cucumber.html',
     },
-  );
-  await assertHtmlReport(customReport, 'custom packed Cucumber report');
+  )
+  await assertHtmlReport(customReport, 'custom packed Cucumber report')
 
   for (const subpath of documentedTestSubpaths) {
-    const specifier = `@experiencequality/test${subpath.slice(1)}`;
+    const specifier = `@experiencequality/test${subpath.slice(1)}`
     const importExpression =
       subpath === './package.json'
         ? `const packageJson = (await import(${JSON.stringify(specifier)}, { with: { type: 'json' } })).default; if (packageJson.name !== '@experiencequality/test') throw new Error('unexpected packed package metadata')`
-        : `await import(${JSON.stringify(specifier)})`;
-    run(process.execPath, ['--input-type=module', '-e', importExpression], consumer);
+        : `await import(${JSON.stringify(specifier)})`
+    run(process.execPath, ['--input-type=module', '-e', importExpression], consumer)
   }
 
   for (const subpath of documentedBrowserSubpaths) {
-    const specifier = `@experiencequality/test-browser${subpath.slice(1)}`;
+    const specifier = `@experiencequality/test-browser${subpath.slice(1)}`
     const importExpression =
       subpath === './package.json'
         ? `const packageJson = (await import(${JSON.stringify(specifier)}, { with: { type: 'json' } })).default; if (packageJson.name !== '@experiencequality/test-browser') throw new Error('unexpected packed package metadata')`
-        : `await import(${JSON.stringify(specifier)})`;
-    run(process.execPath, ['--input-type=module', '-e', importExpression], consumer);
+        : `await import(${JSON.stringify(specifier)})`
+    run(process.execPath, ['--input-type=module', '-e', importExpression], consumer)
   }
 
   // Given the package exposes an explicit export map,
   // When an undocumented source or missing subpath is requested,
   // Then Node must reject the import instead of leaking an internal file.
-  await assertImportFails(consumer, '@experiencequality/test/src/index.js');
-  await assertImportFails(consumer, '@experiencequality/test/not-public');
-  await assertImportFails(consumer, '@experiencequality/test-browser/src/index.js');
-  await assertImportFails(consumer, '@experiencequality/test-browser/not-public');
+  await assertImportFails(consumer, '@experiencequality/test/src/index.js')
+  await assertImportFails(consumer, '@experiencequality/test/not-public')
+  await assertImportFails(consumer, '@experiencequality/test-browser/src/index.js')
+  await assertImportFails(consumer, '@experiencequality/test-browser/not-public')
 
-  let orderRequests = 0;
+  let orderRequests = 0
   const api = createServer((_request, response) => {
-    orderRequests += 1;
-    response.writeHead(200, { 'content-type': 'application/json' });
+    orderRequests += 1
+    response.writeHead(200, { 'content-type': 'application/json' })
     response.end(
       '{"id":123,"customer":{"id":"cust-123","name":"Ada","email":"ada@example.test"},"items":[{"sku":"SKU-1","quantity":2}],"status":"created"}',
-    );
-  });
+    )
+  })
   await new Promise((resolveListen, rejectListen) => {
-    api.once('error', rejectListen);
-    api.listen(0, '127.0.0.1', resolveListen);
-  });
-  const apiAddress = api.address();
+    api.once('error', rejectListen)
+    api.listen(0, '127.0.0.1', resolveListen)
+  })
+  const apiAddress = api.address()
   if (!apiAddress || typeof apiAddress === 'string')
-    throw new Error('packed consumer API server failed to bind');
+    throw new Error('packed consumer API server failed to bind')
   try {
-    const responseEvents = join(consumer, 'response-events.ndjson');
+    const responseEvents = join(consumer, 'response-events.ndjson')
     await runAsync(
       resolve(consumer, 'node_modules/.bin/cucumber-js'),
       ['--tags', '@response-table'],
@@ -359,89 +358,89 @@ Then('response JSON at {string} contains:', async function (this: ResponseWorld,
         XQ_TEST_BASE_URL: `http://127.0.0.1:${apiAddress.port}`,
         XQ_CUCUMBER_EVENTS_FILE: responseEvents,
       },
-    );
+    )
     const responseLifecycle = (await readFile(responseEvents, 'utf8'))
       .trim()
       .split('\n')
-      .map((line) => JSON.parse(line));
+      .map((line) => JSON.parse(line))
     assert.deepEqual(
       responseLifecycle
         .filter((event) => event.event === 'scenario.finished')
         .map((event) => event.status),
       ['PASSED', 'PASSED'],
-    );
-    assert.equal(orderRequests, 2, 'BDD path assertions should reuse one executed request');
+    )
+    assert.equal(orderRequests, 2, 'BDD path assertions should reuse one executed request')
   } finally {
     await new Promise((resolveClose, rejectClose) =>
       api.close((error) => (error ? rejectClose(error) : resolveClose())),
-    );
+    )
   }
 
   console.log(
     `verified ${archives.length} archives in fresh NodeNext/Vitest and Cucumber consumers`,
-  );
-  console.log(`packed archives retained in ${artifactRun}`);
+  )
+  console.log(`packed archives retained in ${artifactRun}`)
 } finally {
-  await rm(consumer, { recursive: true, force: true });
+  await rm(consumer, { recursive: true, force: true })
 }
 
 async function assertPackedPackageContract(archive) {
-  const archiveEntries = listArchiveEntries(archive);
-  const manifest = JSON.parse(readArchiveFile(archive, 'package/package.json'));
-  const packagePrefix = `${manifest.name.replace(/^@/, '').replaceAll('/', '-')}-${manifest.version}.tgz`;
+  const archiveEntries = listArchiveEntries(archive)
+  const manifest = JSON.parse(readArchiveFile(archive, 'package/package.json'))
+  const packagePrefix = `${manifest.name.replace(/^@/, '').replaceAll('/', '-')}-${manifest.version}.tgz`
 
   assert.equal(
     archive.endsWith(packagePrefix),
     true,
     `${manifest.name} archive name must match its manifest`,
-  );
+  )
   assert(
     archiveEntries.includes('package/package.json'),
     `${manifest.name} must include package.json`,
-  );
+  )
   assert(
     archiveEntries.some((entry) => entry.startsWith('package/dist/')),
     `${manifest.name} must include dist`,
-  );
+  )
   assert(
     !archiveEntries.some((entry) => /(^|\/)(src|test|tests|coverage)(\/|$)|\.test\./.test(entry)),
     `${manifest.name} must not include source or test files`,
-  );
+  )
   assert(
     !archiveEntries.some((entry) => /(^|\/)(tsconfig|vitest\.config|eslint\.config)/.test(entry)),
     `${manifest.name} must not include development config files`,
-  );
+  )
 
   for (const target of exportTargets(manifest.exports)) {
-    assert(target.startsWith('./'), `${manifest.name} export target must be relative: ${target}`);
+    assert(target.startsWith('./'), `${manifest.name} export target must be relative: ${target}`)
     assert(
       archiveEntries.includes(`package/${target.slice(2)}`),
       `${manifest.name} export target is missing from the archive: ${target}`,
-    );
+    )
   }
 }
 
 function exportTargets(exportsField) {
-  if (typeof exportsField === 'string') return [exportsField];
-  if (!exportsField || typeof exportsField !== 'object') return [];
-  return Object.values(exportsField).flatMap((value) => exportTargets(value));
+  if (typeof exportsField === 'string') return [exportsField]
+  if (!exportsField || typeof exportsField !== 'object') return []
+  return Object.values(exportsField).flatMap((value) => exportTargets(value))
 }
 
 function listArchiveEntries(archive) {
-  const result = spawnSync('tar', ['-tzf', archive], { encoding: 'utf8' });
-  if (result.status !== 0) throw new Error(`could not inspect ${archive}\n${result.stderr}`);
+  const result = spawnSync('tar', ['-tzf', archive], { encoding: 'utf8' })
+  if (result.status !== 0) throw new Error(`could not inspect ${archive}\n${result.stderr}`)
   return result.stdout
     .trim()
     .split('\n')
     .filter(Boolean)
-    .map((entry) => entry.replace(/\/$/, ''));
+    .map((entry) => entry.replace(/\/$/, ''))
 }
 
 function readArchiveFile(archive, entry) {
-  const result = spawnSync('tar', ['-xOf', archive, entry], { encoding: 'utf8' });
+  const result = spawnSync('tar', ['-xOf', archive, entry], { encoding: 'utf8' })
   if (result.status !== 0)
-    throw new Error(`could not read ${entry} from ${archive}\n${result.stderr}`);
-  return result.stdout;
+    throw new Error(`could not read ${entry} from ${archive}\n${result.stderr}`)
+  return result.stdout
 }
 
 async function assertImportFails(cwd, specifier) {
@@ -452,8 +451,8 @@ async function assertImportFails(cwd, specifier) {
       cwd,
       encoding: 'utf8',
     },
-  );
-  assert.notEqual(result.status, 0, `${specifier} must not be importable`);
+  )
+  assert.notEqual(result.status, 0, `${specifier} must not be importable`)
 }
 
 function run(command, args, cwd, extraEnvironment = {}) {
@@ -461,12 +460,12 @@ function run(command, args, cwd, extraEnvironment = {}) {
     cwd,
     encoding: 'utf8',
     env: { ...process.env, ...extraEnvironment, npm_config_store_dir: pnpmStore },
-  });
+  })
   if (result.status !== 0) {
-    throw new Error(`${command} ${args.join(' ')} failed\n${result.stdout}\n${result.stderr}`);
+    throw new Error(`${command} ${args.join(' ')} failed\n${result.stdout}\n${result.stderr}`)
   }
-  if (result.stdout.trim()) process.stdout.write(result.stdout);
-  if (result.stderr.trim()) process.stderr.write(result.stderr);
+  if (result.stdout.trim()) process.stdout.write(result.stdout)
+  if (result.stderr.trim()) process.stderr.write(result.stderr)
 }
 
 function runAsync(command, args, cwd, extraEnvironment = {}) {
@@ -475,37 +474,37 @@ function runAsync(command, args, cwd, extraEnvironment = {}) {
       cwd,
       env: { ...process.env, ...extraEnvironment, npm_config_store_dir: pnpmStore },
       stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let stdout = '';
-    let stderr = '';
-    child.stdout.setEncoding('utf8');
-    child.stderr.setEncoding('utf8');
+    })
+    let stdout = ''
+    let stderr = ''
+    child.stdout.setEncoding('utf8')
+    child.stderr.setEncoding('utf8')
     child.stdout.on('data', (chunk) => {
-      stdout += chunk;
-    });
+      stdout += chunk
+    })
     child.stderr.on('data', (chunk) => {
-      stderr += chunk;
-    });
-    child.once('error', rejectRun);
+      stderr += chunk
+    })
+    child.once('error', rejectRun)
     child.once('close', (status) => {
       if (status === 0) {
-        if (stdout.trim()) process.stdout.write(stdout);
-        if (stderr.trim()) process.stderr.write(stderr);
-        resolveRun();
+        if (stdout.trim()) process.stdout.write(stdout)
+        if (stderr.trim()) process.stderr.write(stderr)
+        resolveRun()
       } else {
-        rejectRun(new Error(`${command} ${args.join(' ')} failed\n${stdout}\n${stderr}`));
+        rejectRun(new Error(`${command} ${args.join(' ')} failed\n${stdout}\n${stderr}`))
       }
-    });
-  });
+    })
+  })
 }
 
 async function assertHtmlReport(path, label) {
-  let report;
+  let report
   try {
-    report = await readFile(path, 'utf8');
+    report = await readFile(path, 'utf8')
   } catch (error) {
-    throw new Error(`${label} is missing at ${path}`, { cause: error });
+    throw new Error(`${label} is missing at ${path}`, { cause: error })
   }
-  assert(report.trim().length > 0, `${label} must be non-empty`);
-  assert(/<html[\s>]/i.test(report), `${label} must contain an HTML document`);
+  assert(report.trim().length > 0, `${label} must be non-empty`)
+  assert(/<html[\s>]/i.test(report), `${label} must contain an HTML document`)
 }
