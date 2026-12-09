@@ -27,7 +27,7 @@ The repository is the source of truth, GitHub Packages is the distribution mecha
 | Versioning                    | Lockstep SemVer; manual bump of all eight packages     |
 | Release approval              | Merge of the version-bump PR to `main`                 |
 | Publication                   | `release.yml` matrix of hub `node-publish@v2`          |
-| Release identity              | Registry versions only; no new tags or GitHub Releases |
+| Release identity              | Lockstep `vX.Y.Z` annotated tag and GitHub Release after publish |
 | Changelog                     | Frozen historical `CHANGELOG.md`; not updated by CI    |
 | Report and skills publication | Separate workflows; not Node package releases          |
 
@@ -132,15 +132,16 @@ Feature PR (no version bump)
   -> Build/Test on the PR (hub @v2, Node 24)
   -> merge to main
   -> Release runs; publish jobs skip already-published versions
-Bump PR sets the same version on all eight packages
-  -> Build/Test + verify:versions
+Bump PR sets the same version on root and all eight packages
+  -> Build/Test + verify:versions + release-guard (tag must not exist yet)
   -> merge bump PR to main
   -> Release build + test
   -> matrix of hub node-publish@v2 (skip if published)
+  -> verify-published + platform-release (tag and GitHub Release; idempotent)
   -> cucumber-report artifact for Pages
 ```
 
-A manual tag does not initiate publication. No new platform tags or GitHub Releases are created. Partial publication recovery is **Re-run failed jobs**; already-published packages skip. Existing package versions are never overwritten.
+A manual tag does not initiate publication. Partial publication recovery is **Re-run failed jobs**; already-published packages skip, and tag or release creation skips when the version already exists. Existing package versions are never overwritten. Skills `0.0.N` releases from `publish-skills.yml` are separate from platform releases.
 
 ## 9. Validation requirements
 

@@ -17,3 +17,35 @@ jobs:
     uses: ExperienceQuality/.github/.github/workflows/node-build.yml@v2
     with:
       package-manager: pnpm
+
+  release-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Block version bumps when the tag already exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          HEAD_VERSION="$(node -p "require('./package.json').version")"
+          BASE_VERSION="$(git show "${BASE_SHA}:package.json" | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).version")"
+          if [ "${HEAD_VERSION}" = "${BASE_VERSION}" ]; then
+            echo "No version bump on this PR; release-guard passes."
+            exit 0
+          fi
+          TAG="v${HEAD_VERSION}"
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
+            echo "::error::tag ${TAG} already exists; bump to an unused version"
+            exit 1
+          fi
+          echo "Tag ${TAG} is available for this bump."

@@ -10,6 +10,10 @@ import { verifyPublishedPackages } from './verify-published-packages.mjs';
 function createPackageFixture(t, version = '1.0.5') {
   const fixtureRoot = mkdtempSync(join(tmpdir(), 'xq-published-fixture-'));
   t.after(() => rmSync(fixtureRoot, { recursive: true, force: true }));
+  writeFileSync(
+    join(fixtureRoot, 'package.json'),
+    `${JSON.stringify({ name: 'xq-test-platform', version, private: true })}\n`,
+  );
   for (const packageDirectory of publishablePackages) {
     const directory = join(fixtureRoot, 'packages', packageDirectory);
     mkdirSync(directory, { recursive: true });

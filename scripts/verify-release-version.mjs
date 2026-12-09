@@ -29,6 +29,13 @@ export function verifyReleaseVersion(version, packageRoot = root) {
     );
   }
 
+  const rootPackageJson = readJson(resolve(packageRoot, 'package.json'));
+  if (rootPackageJson.version !== version) {
+    throw new Error(
+      `package.json has version ${JSON.stringify(rootPackageJson.version)}; expected ${version}`,
+    );
+  }
+
   const packages = new Map();
   for (const packageDirectory of publishablePackages) {
     const packagePath = resolve(packageRoot, 'packages', packageDirectory, 'package.json');

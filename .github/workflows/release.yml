@@ -48,6 +48,55 @@ jobs:
       package-manager: pnpm
       working-directory: packages/${{ matrix.package }}
 
+  verify-published:
+    needs: [publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          registry-url: https://npm.pkg.github.com
+          scope: '@experiencequality'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Verify every expected package version
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: node scripts/verify-published-packages.mjs
+
+  platform-release:
+    needs: [verify-published]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Resolve release version
+        id: version
+        run: echo "version=$(node -p \"require('./package.json').version\")" >> "$GITHUB_OUTPUT"
+      - name: Create platform release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ github.sha }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: node scripts/create-platform-release.mjs
+
   # Feeds pages.yml (not part of hub contract).
   cucumber-report:
     runs-on: ubuntu-latest

@@ -11,7 +11,7 @@ import { resolveReleaseVersion, verifyReleaseVersion } from './verify-release-ve
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 test('the repository release contract accepts aligned workspace manifests', () => {
-  const version = readManifest('rest-client').version;
+  const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
   assert.doesNotThrow(() => verifyReleaseVersion(version));
 });
 
@@ -26,6 +26,19 @@ test('release context accepts a version on a branch push', () => {
 test('release context derives the version from a tag ref', () => {
   const version = resolveReleaseVersion([], { GITHUB_REF: 'refs/tags/v1.0.5' });
   assert.equal(version, '1.0.5');
+});
+
+test('the release contract rejects a root package.json version mismatch', (t) => {
+  const fixtureRoot = createFixture(t);
+  writeFileSync(
+    join(fixtureRoot, 'package.json'),
+    `${JSON.stringify({ name: 'xq-test-platform', version: '1.0.4', private: true })}\n`,
+  );
+
+  assert.throws(
+    () => verifyReleaseVersion('1.0.3', fixtureRoot),
+    /package\.json has version "1\.0\.4"; expected 1\.0\.3/,
+  );
 });
 
 test('the release contract rejects a package version mismatch', (t) => {
@@ -66,6 +79,10 @@ test('the release contract rejects a test-infra version mismatch', (t) => {
 test('the release contract rejects a missing test-infra manifest', (t) => {
   const fixtureRoot = mkdtempSync(join(tmpdir(), 'xq-release-fixture-'));
   t.after(() => rmSync(fixtureRoot, { recursive: true, force: true }));
+  writeFileSync(
+    join(fixtureRoot, 'package.json'),
+    `${JSON.stringify({ name: 'xq-test-platform', version: '1.0.3', private: true })}\n`,
+  );
   for (const packageName of packageNames) {
     if (packageName === 'test-infra') continue;
     writePackage(fixtureRoot, packageName);
@@ -115,6 +132,10 @@ function readManifest(packageDirectory) {
 function createFixture(t) {
   const fixtureRoot = mkdtempSync(join(tmpdir(), 'xq-release-fixture-'));
   t.after(() => rmSync(fixtureRoot, { recursive: true, force: true }));
+  writeFileSync(
+    join(fixtureRoot, 'package.json'),
+    `${JSON.stringify({ name: 'xq-test-platform', version: '1.0.3', private: true })}\n`,
+  );
   for (const packageName of packageNames) writePackage(fixtureRoot, packageName);
   return fixtureRoot;
 }
