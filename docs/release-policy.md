@@ -7,17 +7,18 @@ rather than inferring them from workflow names or successful jobs.
 ## Source of truth
 
 `main` is the source of truth for published package versions. Version bumps are
-manual: a maintainer opens a PR that sets the same `MAJOR.MINOR.PATCH` on all
-eight publishable packages (for example with
-`pnpm -r --filter "./packages/*" exec npm pkg set version=X.Y.Z`). Root
-`ci:build` fails the PR when the eight versions or their internal dependencies
-are misaligned (`pnpm run verify:versions`).
+manual: a maintainer opens a PR that sets the same `MAJOR.MINOR.PATCH` on the
+root `package.json` and all eight publishable packages (for example with
+`pnpm -r --filter "./packages/*" exec npm pkg set version=X.Y.Z && npm pkg set version=X.Y.Z`).
+Root `ci:build` fails the PR when the root version, the eight package versions,
+or their internal dependencies are misaligned (`pnpm run verify:versions`).
 
 Merging that PR to `main` triggers the Release workflow. Each package is
 published with hub `node-publish@v2` only when that exact version is not already
 in GitHub Packages. Version bumps are manual PRs only. There is no generated
-Version Packages PR, no new git tags, and no new GitHub Releases. Existing
-historical `vX.Y.Z` platform tags and releases stay untouched. Frozen
+Version Packages PR. After every eight packages publish and verify, Release
+creates an annotated git tag `vX.Y.Z` and a matching GitHub Release (marked
+Latest) on the published commit. Frozen
 per-package `CHANGELOG.md` files remain as history and are not updated by this
 flow.
 
@@ -53,12 +54,18 @@ instructions in `docs/consumer-guide.md`.
 A normal release follows this path:
 
 1. A feature PR lands on `main` without changing package versions (no publish).
-2. A maintainer opens a bump PR that sets the same version on all eight
-   packages and confirms `verify:versions` passes.
+2. A maintainer opens a bump PR that sets the same version on the root and all
+   eight packages and confirms `verify:versions` passes. Build runs
+   `release-guard` so the target `vX.Y.Z` tag does not already exist.
 3. Merging the bump PR to `main` runs Release: build, test, then a matrix of
    eight hub `node-publish` jobs.
 4. Already-published versions skip; new versions publish once.
-5. `cucumber-report` uploads the Pages artifact; the Pages workflow deploys it.
+5. `verify-published` checks the registry, then `platform-release` creates the
+   tag and GitHub Release when they are missing (idempotent on re-run).
+6. `cucumber-report` uploads the Pages artifact; the Pages workflow deploys it.
+
+Agent skills use `.github/workflows/publish-skills.yml`, which publishes
+`0.0.N` tags and releases; those are not platform lockstep releases.
 
 ## Validation gate
 
@@ -70,8 +77,9 @@ skips a package when `npm view` already finds that version.
 ## Retry and recovery
 
 Use GitHub's **Re-run failed jobs** on the Release run. Packages that already
-published skip themselves via the hub `npm view` guard. Published package
-versions are never overwritten.
+published skip themselves via the hub `npm view` guard. Tag and GitHub Release
+steps skip when the version tag already exists on the expected commit.
+Published package versions are never overwritten.
 
 ## Cucumber report and Pages behavior
 

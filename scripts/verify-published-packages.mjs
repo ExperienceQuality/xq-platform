@@ -11,7 +11,7 @@ const defaultRegistry = 'https://npm.pkg.github.com';
 
 if (isMainModule()) {
   try {
-    const version = readPackageVersion(root, 'rest-client');
+    const version = readRootVersion(root);
     const registry = process.env.NPM_CONFIG_REGISTRY ?? defaultRegistry;
     verifyPublishedPackages({ packageRoot: root, version, registry });
     console.log(`verified ${publishablePackages.length} packages at ${version}`);
@@ -39,8 +39,13 @@ export function verifyPublishedPackages({
   }
 }
 
-function readPackageVersion(packageRoot, packageDirectory) {
-  return readPackage(packageRoot, packageDirectory).version;
+function readRootVersion(packageRoot) {
+  const path = resolve(packageRoot, 'package.json');
+  try {
+    return JSON.parse(readFileSync(path, 'utf8')).version;
+  } catch (error) {
+    throw new Error(`could not read ${path}: ${error.message}`);
+  }
 }
 
 function readPackage(packageRoot, packageDirectory) {
